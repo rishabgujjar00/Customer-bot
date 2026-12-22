@@ -5,13 +5,30 @@ from typing import Literal
 import discord
 from discord import app_commands as app
 
+from discord.ext import tasks
+
 class Sentinel(discord.Client):
+    async def on_ready(self):
+        print(f"READY bot_id={self.user.id} servers={len(self.guilds)} available={sum(not g.unavailable for g in self.guilds)}")
+        if not self.report_connection.is_running():
+            self.report_connection.start()
+
+    @tasks.loop(minutes=5)
+    async def report_connection(self):
+        print(f"CONNECTION ready={self.is_ready()} servers={len(self.guilds)} latency_ms={self.latency*1000:.0f}")
+
+    async def on_disconnect(self):
+        print("Gateway disconnected")
+
+    async def on_resumed(self):
+        print("Gateway resumed")
+
     async def setup_hook(self):
         await tree.sync()
 
 intents = discord.Intents(guilds=True, guild_messages=True, message_content=True,
                           moderation=True, members=True)
-bot = Sentinel(intents=intents, allowed_mentions=discord.AllowedMentions.none())
+bot = Sentinel(status=discord.Status.online, intents=intents, allowed_mentions=discord.AllowedMentions.none())
 tree = app.CommandTree(bot)
 db = sqlite3.connect(os.path.join(os.getenv("RAILWAY_VOLUME_MOUNT_PATH", "."), "settings.db"))
 db.execute("CREATE TABLE IF NOT EXISTS config(g INTEGER,k TEXT,v TEXT,PRIMARY KEY(g,k))")
