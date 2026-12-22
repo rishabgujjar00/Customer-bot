@@ -17,3 +17,16 @@
 - /moderate supports timeout, untimeout, kick and ban with a reason. Staff need the matching Discord permission. A timeout defaults to ten minutes.
 
 Test with a regular member in a private test server. Check /status and verify one blocked link, one member join and a short timeout in the appropriate log channels before rollout.
+
+## More commands
+
+Run `/help` for the full menu. All 20 slash commands are server-only.
+
+- **Welcome** — Administrators use `/welcome channel:#general` to greet new human members. Omit the channel to disable. The bot needs View Channel and Send Messages there.
+- **Warnings** — Staff with Moderate Members can use `/warn` and `/warnings`. The bot attempts a DM and keeps the warning even if delivery fails. Manage Server is required for `/clearwarning number:12`. Keep staff logs private. Clearing a warning leaves any earlier log and DM intact.
+- **Channel tools** — `/purge count:20` checks the last 20 posts and skips pins. Deleted messages cannot be restored. Both moderator and bot need Manage Messages and Read Message History. Both need Manage Channels for `/slowmode seconds:5`. Use zero to disable it.
+- **Polls** — Staff with Manage Messages can use `/poll question:Which day? options:Saturday | Sunday hours:24`. Grant Send Polls and Send Messages to the bot and moderator. Use a regular text channel.
+- **Quick tools** — Try `/choose options:Pizza | Pasta`, `/coinflip`, or `/roll sides:20`. Results are private.
+- **Information** — Use `/userinfo`, `/avatar`, `/serverinfo`, `/channelinfo` and `/ping`.
+
+Settings and warnings share the SQLite database. Use a persistent Railway volume to keep them across deployments. Restart the worker after updating to sync commands.
