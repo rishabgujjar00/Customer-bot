@@ -61,7 +61,7 @@ class Commands(unittest.IsolatedAsyncioTestCase):
 
     def test_schema(self):
         names={c.to_dict(bot.tree)["name"] for c in bot.tree.get_commands()}
-        self.assertEqual(len(names),21)
+        self.assertTrue({"guard","trust","snapshot","nightmode","ticketpanel","voice","voicehub","automod","giveaway","rolepanel","sticky","autorole"}<=names)
         self.assertTrue({"help","welcome","warn","poll","purge"}<=names)
 
     def test_hierarchy(self):
@@ -137,3 +137,86 @@ class Panel(unittest.IsolatedAsyncioTestCase):
             await bot.on_audit_log_entry_create(e)
         self.assertEqual(log.await_count,3)
         e.guild.fetch_member.assert_not_called()
+
+class Expansion(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.conn=bot.sqlite3.connect(":memory:")
+        bot.db.backup(self.conn)
+        self.dbpatch=patch.object(bot,"db",self.conn)
+        self.dbpatch.start()
+        self.addCleanup(self.conn.close)
+        self.addCleanup(self.dbpatch.stop)
+        self.g=MagicMock(id=204)
+        self.g.owner_id=42
+        self.m=SimpleNamespace(guild=self.g,content="",raw_mentions=[],raw_role_mentions=[],mention_everyone=False)
+
+    async def test_filters(self):
+        for key,value,txt in [("words",["bad"],"Bad!"),("phishing",["fake.example"],"https://fake.example/x"),("caps",True,"LOUD MESSAGE HERE"),("zalgo",True,"x"+"\u0301"*10),("mentions",True,"ping")]:
+            self.m.content=txt
+            self.m.mention_everyone=key=="mentions"
+            self.assertIsNone(bot.filter_reason(self.m))
+            bot.save(self.g,"filter:"+key,value)
+            self.assertIsNotNone(bot.filter_reason(self.m))
+            bot.drop(self.g,"filter:"+key)
+
+    async def test_controls(self):
+        self.assertTrue(bot.Controls().is_persistent())
+        self.assertEqual(len(bot.buttons("claim","close").children),2)
+        self.assertEqual(len(bot.TicketForm({"questions":["Why?","When?"]}).children),2)
+        self.assertTrue(bot.intents.voice_states and bot.intents.guild_reactions)
+        self.assertEqual(len(bot.tree.get_commands()),33)
+
+    async def test_night_restore(self):
+        c=MagicMock(id=501)
+        c.mention="test"
+        c.set_permissions=AsyncMock()
+        o=discord.PermissionOverwrite(view_channel=True,send_messages=None,create_private_threads=True)
+        c.overwrites_for.return_value=o
+        i=MagicMock(guild=self.g)
+        i.response.defer=AsyncMock()
+        i.followup.send=AsyncMock()
+        with patch("bot.log",new_callable=AsyncMock):
+            await bot.nightmode.callback(i,c,True)
+            self.assertFalse(o.send_messages)
+            await bot.nightmode.callback(i,c,False)
+            self.assertIsNone(o.send_messages)
+            self.assertTrue(o.create_private_threads and o.view_channel)
+
+    async def test_new_ban_not_removed(self):
+        self.g.fetch_ban=AsyncMock(return_value=SimpleNamespace(reason="new case"))
+        self.g.unban=AsyncMock()
+        await bot.release(self.g,"expiry:22",[12,"old case"])
+        self.g.unban.assert_not_called()
+
+    async def test_roles(self):
+        r=MagicMock(guild=self.g,id=555)
+        r.is_default.return_value=False
+        r.is_assignable.return_value=True
+        r.permissions.value=0
+        self.assertTrue(bot.safe_role(r))
+        r.permissions.value=8
+        self.assertFalse(bot.safe_role(r))
+        r.permissions.value=0
+        bot.set_value(self.g,"staff:555",1)
+        self.assertFalse(bot.safe_role(r))
+
+    async def test_room_cleanup(self):
+        c=MagicMock(id=42,members=[self.m])
+        c.delete=AsyncMock()
+        bot.set_value(self.g,"room:42",22)
+        await bot.cleanup_room(self.g,c)
+        c.delete.assert_not_called()
+        c.members=[]
+        await bot.cleanup_room(self.g,c)
+        c.delete.assert_awaited_once()
+        self.assertFalse(bot.configured(self.g,"room:42"))
+
+    @patch("bot.bot",SimpleNamespace(user=SimpleNamespace(id=1)))
+    @patch("bot.log",new_callable=AsyncMock)
+    async def test_trusted(self,log):
+        e=MagicMock(guild=self.g,user_id=72,action=discord.AuditLogAction.bot_add)
+        bot.set_value(self.g,"trusted:72",1)
+        bot.set_value(self.g,"blockbots",1)
+        await bot.on_audit_log_entry_create(e)
+        self.g.fetch_member.assert_not_called()
+        self.assertIn("trusted",log.await_args.args[-1])
