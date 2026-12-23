@@ -8,12 +8,17 @@ from discord import app_commands as app
 from discord.ext import tasks
 
 class Sentinel(discord.Client):
+    async def publish_activity(self):
+        await self.change_presence(status=discord.Status.online, activity=watching)
+        print(f"Activity sent: Watching {watching.name}")
+
     async def on_ready(self):
         print(f"READY bot_id={self.user.id} servers={len(self.guilds)} available={sum(not g.unavailable for g in self.guilds)}")
         if not housekeeping.is_running():
             housekeeping.start()
         if not self.report_connection.is_running():
             self.report_connection.start()
+        await self.publish_activity()
 
     @tasks.loop(minutes=5)
     async def report_connection(self):
@@ -24,6 +29,7 @@ class Sentinel(discord.Client):
 
     async def on_resumed(self):
         print("Gateway resumed")
+        await self.publish_activity()
 
     async def setup_hook(self):
         bot.add_view(Controls())
@@ -1018,3 +1024,4 @@ async def housekeeping():
 
 if __name__=="__main__":
     bot.run(os.environ["DISCORD_TOKEN"])
+
