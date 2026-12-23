@@ -123,9 +123,71 @@ async def inspect_message(m, edited=False):
             result += ", timeout failed"
     await log(g,"security",f"{u.id} in {m.channel.mention} • {result}")
 
+from discord.ext import commands
+MODULES = {
+    "ban":"Ban", "unban":"Unban", "kick":"Kick", "bot_add":"Bot",
+    "member_prune":"Prune",
+    **{f"{kind}_{op}":f"{kind.title()} {op.title()}"
+       for kind in ("channel","role") for op in ("create","update","delete")},
+    "member_role_update":"Member Role Update", "mass_ping":"Everyone/Here Ping",
+    "guild_update":"Server Update",
+    **{f"{kind}_{op}":f"{kind.title()} {op.title()}"
+       for kind in ("emoji","sticker","webhook") for op in ("create","update","delete")},
+    "overwrite":"Channel Permissions",
+}
+HIGH_RISK = {"ban","kick","role_delete","channel_delete"}
+
+def security_panel(g):
+    mode=get(g,"antinuke")
+    perms=g.me.guild_permissions
+    audit=perms.view_audit_log and mode!="off"
+    ping=mode!="off"
+    count=(len(MODULES)-1)*int(audit)+int(ping)
+    level="Inactive" if not count else "Monitoring"
+    if mode=="kick" and audit and perms.kick_members:
+        level="Monitoring + auto-kick"
+    state="❌ Inactive" if not count else ("⚠️ Limited" if not audit or (mode=="kick" and not perms.kick_members) else "✅ Active")
+    panel=discord.Embed(title="Advanced Security Configuration",color=0xD62F42,
+        description=f"**Security Status**  {state}\n\n**System Overview**\n• **Protection Level**  {level}\n• **Active Modules**  {count} / {len(MODULES)}")
+    panel.set_author(name="🛡️  Sentinel Security System")
+    if g.icon:
+        panel.set_thumbnail(url=g.icon.url)
+    lines=[("✅" if (ping if key=="mass_ping" else audit) else "❌")+f" Anti {label}" for key,label in MODULES.items()]
+    panel.add_field(name="Security Modules",value="\n".join(lines),inline=False)
+    notes=[]
+    if not perms.view_audit_log:
+        notes.append("Missing View Audit Log.")
+    if mode=="kick" and not perms.kick_members:
+        notes.append("Missing Kick Members.")
+    if not g.get_channel(int(get(g,"security","0"))):
+        notes.append("No security channel set. Events go to the console.")
+    if notes:
+        panel.add_field(name="Setup",value="\n".join(notes),inline=False)
+    panel.set_footer(text="Monitoring logs events. Only the server owner can change modes with /protect.")
+    return panel
+
+antinuke=app.Group(name="antinuke",description="Sentinel security dashboard",guild_only=True)
+
+@antinuke.command(description="Show this server's anti-nuke settings and monitored events")
+@app.checks.cooldown(1,15,key=lambda i:(i.guild_id,i.channel_id))
+async def settings(i:discord.Interaction):
+    await i.response.send_message(embed=security_panel(i.guild))
+
+tree.add_command(antinuke)
+
 @bot.event
 async def on_message(message):
     await inspect_message(message)
+    if not message.guild or message.author.bot:
+        return
+    g=message.guild
+    if message.mention_everyone and get(g,"antinuke")!="off" and message.author.id!=g.owner_id:
+        await log(g,"security",f"{message.author.id} • everyone/here ping in {message.channel.mention}")
+    if " ".join(message.content.lower().split())=="antinuke settings":
+        if panel_limit.get_bucket(message).update_rate_limit() is None:
+            await message.channel.send(embed=security_panel(g))
+
+panel_limit=commands.CooldownMapping.from_cooldown(1,15,commands.BucketType.channel)
 
 @bot.event
 async def on_raw_message_edit(payload):
@@ -144,10 +206,12 @@ async def on_audit_log_entry_create(entry):
     mode=get(g,"antinuke")
     if not uid or uid in (g.owner_id,bot.user.id) or mode=="off":
         return
-    if action not in ("channel_delete","role_delete","kick","ban"):
+    if action.startswith("overwrite_"):
+        action="overwrite"
+    if action not in MODULES:
         return
     result=f"{uid} • {action}"
-    if burst((g.id,uid,"audit"),3,15,time.monotonic()):
+    if action in HIGH_RISK and burst((g.id,uid,"audit"),3,15,time.monotonic()):
         result+=" • ALERT 3 destructive actions in 15s"
         if mode=="kick":
             try:
@@ -195,6 +259,8 @@ async def moderate(i:discord.Interaction, action:Literal["timeout","untimeout","
 
 @tree.error
 async def error(i,exc):
+    if isinstance(exc,app.CommandOnCooldown):
+        return await i.response.send_message(f"Please wait {math.ceil(exc.retry_after)} seconds before reopening the panel.",ephemeral=True)
     logging.error("Command error: %s",exc)
     send=i.followup.send if i.response.is_done() else i.response.send_message
     await send("Command failed. Check permissions and role order.",ephemeral=True)
@@ -216,6 +282,7 @@ async def help_menu(i:discord.Interaction):
         ("Community","poll choose coinflip roll"),
         ("Information","userinfo avatar serverinfo channelinfo ping help")]:
         panel.add_field(name=label,value="  ".join(f"`/{n}`" for n in names.split()),inline=False)
+    panel.add_field(name="Security dashboard",value="`/antinuke settings` or type `antinuke settings`",inline=False)
     panel.set_footer(text="Type / and a command name to see its options.")
     await i.response.send_message(embed=panel)
 
