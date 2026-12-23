@@ -217,7 +217,7 @@ async def help_menu(i:discord.Interaction):
         ("Information","userinfo avatar serverinfo channelinfo ping help")]:
         panel.add_field(name=label,value="  ".join(f"`/{n}`" for n in names.split()),inline=False)
     panel.set_footer(text="Type / and a command name to see its options.")
-    await i.response.send_message(embed=panel,ephemeral=True)
+    await i.response.send_message(embed=panel)
 
 @tree.command(description="Set a welcome channel or omit the channel to disable")
 @app.guild_only()
@@ -320,21 +320,25 @@ async def poll(i:discord.Interaction,question:app.Range[str,1,200],options:app.R
     await i.channel.send(poll=ballot)
     await i.followup.send("Poll posted.",ephemeral=True)
 
-@tree.command(description="Pick privately from options separated by |")
+@tree.command(description="Pick publicly from options separated by |")
 @app.guild_only()
 async def choose(i:discord.Interaction,options:app.Range[str,3,500]):
     items=choices(options)
-    await i.response.send_message(discord.utils.escape_markdown(secrets.choice(items)) if len(items)>1 else "Enter two or more choices separated by |.",ephemeral=True)
+    if len(items)<2:
+        return await i.response.send_message("Enter two or more choices separated by |.",ephemeral=True)
+    if get(i.guild,"antilink")=="on" and link.search(options):
+        return await i.response.send_message("Please use choices without links.",ephemeral=True)
+    await i.response.send_message(discord.utils.escape_markdown(secrets.choice(items)),allowed_mentions=discord.AllowedMentions.none())
 
 @tree.command(description="Flip a coin")
 @app.guild_only()
 async def coinflip(i:discord.Interaction):
-    await i.response.send_message(secrets.choice(["Heads","Tails"]),ephemeral=True)
+    await i.response.send_message(secrets.choice(["Heads","Tails"]))
 
 @tree.command(description="Roll a die with 2–100 sides")
 @app.guild_only()
 async def roll(i:discord.Interaction,sides:app.Range[int,2,100]=6):
-    await i.response.send_message(f"🎲 d{sides} • {1+secrets.randbelow(sides)}",ephemeral=True)
+    await i.response.send_message(f"🎲 d{sides} • {1+secrets.randbelow(sides)}")
 
 @tree.command(description="Show a member's account and join dates")
 @app.guild_only()
@@ -346,13 +350,13 @@ async def userinfo(i:discord.Interaction,member:discord.Member=None):
     panel.add_field(name="Account created",value=discord.utils.format_dt(m.created_at,"D"))
     if m.joined_at:
         panel.add_field(name="Joined",value=discord.utils.format_dt(m.joined_at,"D"))
-    await i.response.send_message(embed=panel,ephemeral=True)
+    await i.response.send_message(embed=panel)
 
 @tree.command(description="View a member's current server avatar")
 @app.guild_only()
 async def avatar(i:discord.Interaction,member:discord.Member=None):
     m=member or i.user
-    await i.response.send_message(embed=discord.Embed(title=m.display_name).set_image(url=m.display_avatar.url),ephemeral=True)
+    await i.response.send_message(embed=discord.Embed(title=m.display_name).set_image(url=m.display_avatar.url))
 
 @tree.command(description="Show server details and membership count")
 @app.guild_only()
@@ -363,18 +367,18 @@ async def serverinfo(i:discord.Interaction):
         panel.set_thumbnail(url=g.icon.url)
     panel.add_field(name="Members",value=str(g.member_count))
     panel.add_field(name="Roles",value=str(len(g.roles)))
-    await i.response.send_message(embed=panel,ephemeral=True)
+    await i.response.send_message(embed=panel)
 
 @tree.command(description="Show the current channel's ID, creation date and slowmode")
 @app.guild_only()
 async def channelinfo(i:discord.Interaction):
     c=i.channel
-    await i.response.send_message(f"{c.mention} • ID {c.id}\nCreated {discord.utils.format_dt(c.created_at,'D')} • Slowmode {getattr(c,'slowmode_delay',0)}s",ephemeral=True)
+    await i.response.send_message(f"{c.mention} • ID {c.id}\nCreated {discord.utils.format_dt(c.created_at,'D')} • Slowmode {getattr(c,'slowmode_delay',0)}s")
 
 @tree.command(description="Check the bot's Discord gateway latency")
 @app.guild_only()
 async def ping(i:discord.Interaction):
-    await i.response.send_message(f"Gateway • {bot.latency*1000:.0f} ms" if math.isfinite(bot.latency) else "Connecting…",ephemeral=True)
+    await i.response.send_message(f"Gateway • {bot.latency*1000:.0f} ms" if math.isfinite(bot.latency) else "Connecting…")
 
 if __name__=="__main__":
     bot.run(os.environ["DISCORD_TOKEN"])
