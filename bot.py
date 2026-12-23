@@ -32,7 +32,8 @@ class Sentinel(discord.Client):
 
 intents = discord.Intents(guilds=True, guild_messages=True, message_content=True,
                           moderation=True, members=True, voice_states=True, guild_reactions=True)
-bot = Sentinel(status=discord.Status.online, intents=intents, allowed_mentions=discord.AllowedMentions.none())
+watching = discord.Activity(type=discord.ActivityType.watching, name="Specially made by rishab and built for professional works in redx community")
+bot = Sentinel(activity=watching, status=discord.Status.online, intents=intents, allowed_mentions=discord.AllowedMentions.none())
 tree = app.CommandTree(bot)
 db = sqlite3.connect(os.path.join(os.getenv("RAILWAY_VOLUME_MOUNT_PATH", "."), "settings.db"))
 db.execute("CREATE TABLE IF NOT EXISTS config(g INTEGER,k TEXT,v TEXT,PRIMARY KEY(g,k))")
