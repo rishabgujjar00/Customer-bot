@@ -61,7 +61,7 @@ class Commands(unittest.IsolatedAsyncioTestCase):
 
     def test_schema(self):
         names={c.to_dict(bot.tree)["name"] for c in bot.tree.get_commands()}
-        self.assertEqual(len(names),20)
+        self.assertEqual(len(names),21)
         self.assertTrue({"help","welcome","warn","poll","purge"}<=names)
 
     def test_hierarchy(self):
@@ -101,3 +101,39 @@ class Commands(unittest.IsolatedAsyncioTestCase):
         check=self.i.channel.purge.await_args.kwargs["check"]
         self.assertFalse(check(SimpleNamespace(pinned=True)))
         self.assertTrue(check(SimpleNamespace(pinned=False)))
+
+class Panel(unittest.IsolatedAsyncioTestCase):
+    @patch("bot.get",side_effect=lambda g,k,*a:"on" if k=="antinuke" else "0")
+    async def test_panel(self,get):
+        g=MagicMock()
+        g.icon=None
+        g.me.guild_permissions.view_audit_log=True
+        m=MagicMock(guild=g,content="AntiNuke Settings",mention_everyone=False)
+        m.author.bot=False
+        m.channel.send=AsyncMock()
+        with patch("bot.inspect_message",new_callable=AsyncMock):
+            await bot.on_message(m)
+        embed=m.channel.send.await_args.kwargs["embed"]
+        self.assertIn("24 / 24",embed.description)
+        self.assertEqual(len(embed.fields[0].value.splitlines()),24)
+        self.assertLess(len(embed.fields[0].value),1024)
+        i=MagicMock(guild=g)
+        i.response.send_message=AsyncMock()
+        await bot.settings.callback(i)
+        self.assertEqual(i.response.send_message.await_args.kwargs["embed"].description,embed.description)
+        g.me.guild_permissions.view_audit_log=False
+        self.assertIn("1 / 24",bot.security_panel(g).description)
+        get.side_effect=lambda g,k,*a:"off" if k=="antinuke" else "0"
+        self.assertIn("0 / 24",bot.security_panel(g).description)
+
+    @patch("bot.bot",SimpleNamespace(user=SimpleNamespace(id=1)))
+    @patch("bot.log",new_callable=AsyncMock)
+    @patch("bot.get",return_value="kick")
+    async def test_monitor_only(self,get,log):
+        e=MagicMock()
+        e.action=discord.AuditLogAction.role_update
+        e.user_id=2
+        for _ in range(3):
+            await bot.on_audit_log_entry_create(e)
+        self.assertEqual(log.await_count,3)
+        e.guild.fetch_member.assert_not_called()
