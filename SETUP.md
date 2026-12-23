@@ -20,7 +20,7 @@ Test with a regular member in a private test server. Check /status and verify on
 
 ## More commands
 
-Run `/help` for the full menu. All 20 slash commands are server-only.
+Run `/help` for the full menu. All 21 top-level commands are server-only.
 
 - **Welcome** — Administrators use `/welcome channel:#general` to greet new human members. Omit the channel to disable. The bot needs View Channel and Send Messages there.
 - **Warnings** — Staff with Moderate Members can use `/warn` and `/warnings`. The bot attempts a DM and keeps the warning even if delivery fails. Manage Server is required for `/clearwarning number:12`. Keep staff logs private. Clearing a warning leaves any earlier log and DM intact.
@@ -30,3 +30,9 @@ Run `/help` for the full menu. All 20 slash commands are server-only.
 - **Information** — Use `/userinfo`, `/avatar`, `/serverinfo`, `/channelinfo` and `/ping`.
 
 Settings and warnings share the SQLite database. Use a persistent Railway volume to keep them across deployments. Restart the worker after updating to sync commands.
+
+## Anti-nuke dashboard
+
+Type `antinuke settings` in chat or run `/antinuke settings`. Both show a public snapshot with a 15-second cooldown per channel per command type. Grant Send Messages and Embed Links. Reopen to refresh.
+
+The owner controls the whole group with `/protect feature:antinuke mode:on`, `off` or `kick`. The dashboard counts 23 audit event categories plus everyone/here mentions in new human messages visible to the bot. Channel Permissions groups permission overwrite creation, editing and deletion. Audit monitoring requires View Audit Log. Other bots' audit actions are included. The owner and Sentinel are exempt. Monitoring records events and does not undo them. Only bans, kicks, channel deletions and role deletions count toward the existing three-event threshold. Configure a private security destination with /logs.
