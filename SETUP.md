@@ -20,7 +20,7 @@ Test with a regular member in a private test server. Check /status and verify on
 
 ## More commands
 
-Run `/help` for the full menu. All 21 top-level commands are server-only.
+Run `/help` for the full menu. All 33 top-level commands are server-only.
 
 - **Welcome** — Administrators use `/welcome channel:#general` to greet new human members. Omit the channel to disable. The bot needs View Channel and Send Messages there.
 - **Warnings** — Staff with Moderate Members can use `/warn` and `/warnings`. The bot attempts a DM and keeps the warning even if delivery fails. Manage Server is required for `/clearwarning number:12`. Keep staff logs private. Clearing a warning leaves any earlier log and DM intact.
@@ -35,4 +35,34 @@ Settings and warnings share the SQLite database. Use a persistent Railway volume
 
 Type `antinuke settings` in chat or run `/antinuke settings`. Both show a public snapshot with a 15-second cooldown per channel per command type. Grant Send Messages and Embed Links. Reopen to refresh.
 
-The owner controls the whole group with `/protect feature:antinuke mode:on`, `off` or `kick`. The dashboard counts 23 audit event categories plus everyone/here mentions in new human messages visible to the bot. Channel Permissions groups permission overwrite creation, editing and deletion. Audit monitoring requires View Audit Log. Other bots' audit actions are included. The owner and Sentinel are exempt. Monitoring records events and does not undo them. Only bans, kicks, channel deletions and role deletions count toward the existing three-event threshold. Configure a private security destination with /logs.
+The owner controls the whole group with `/protect feature:antinuke mode:on`, `off` or `kick`. The dashboard counts 23 audit event categories plus everyone/here mentions in new human messages visible to the bot. Channel Permissions groups permission overwrite creation, editing and deletion. Audit monitoring requires View Audit Log. Other bots' audit actions are included. The owner and Sentinel are exempt. Monitoring records events and does not undo them. Only bans, kicks, channel deletions and role deletions count toward the configurable threshold. Configure a private security destination with /logs.
+
+## Additional tools
+
+New settings are per server. Keep one worker and a persistent volume. Enable permissions only where needed. Existing settings remain in place.
+
+### Security and moderation
+
+- The owner can run `/guard threshold:3 seconds:15 block_bots:False` and `/trust member:@staff trusted:True`. Trust exempts the actor from anti-nuke enforcement. Set trusted to False to revoke it. Bot blocking removes bots added by untrusted actors while anti-nuke is on, even in alert mode. It requires Kick Members. Check role order first.
+- Owner only — `/snapshot action:save channel:#general`, then list and restore using the original ID after deletion. Only one saved version per text channel. Restoration recreates settings, topic and overwrites under a new ID. A missing category falls back to server root. Missing permission targets stop restoration. Messages, integrations and panel bindings are excluded. Reconfigure references. Successful restoration consumes the snapshot.
+- Administrators use `/nightmode channel:#general enabled:True` to restrict everyone posting and thread creation. Use False to restore the four previous overwrite fields. Explicit grants can override lockdown. This is manual and channel-specific.
+- Administrators use `/automod` for one filter at a time. Supply comma-separated words or phishing domains without URL schemes. Lists replace previous entries. Phishing matching is a local blocklist. Other filters cover at least 80% capitals across 12 letters, everyone/here or five distinct user/role references, and eight combining marks. Normal Manage Messages and bot exemptions apply.
+- Staff can use `/moderate action:tempban` with minutes, or softban to ban and immediately unban. Softban deletes up to the previous day of messages permanently. Use only when intended. Temporary bans are checked every 30 seconds and released only if the recorded reason still matches.
+- Add private /logs destinations for messages, channels and roles. Message logs record edit/delete metadata without copying message bodies. Uncached deletions may have unknown authors. Audit events include actor, target and audit ID where available.
+
+### Private support
+
+An administrator runs `/ticketpanel` in a public text channel. Choose a staff-only role, category, panel title and 1–4 questions separated by |. Use a different panel for each route. Assign a dedicated staff role. Server administrators retain access. The bot needs Manage Channels, Manage Roles, Embed Links, Read Message History, Attach Files, View Channel and Send Messages. Keep these permissions in the destination category.
+
+One open ticket per user per server. Staff claim and close via buttons. Closing hides the channel from the requester and posts an escaped HTML transcript there. Staff retain the archived channel until manually deleted. The transcript includes available text, form responses and file names, without attachment contents. Oversized exports require staff review. Test with a regular member before inviting sensitive reports.
+
+### VoiceMaster
+
+An administrator sets `/voicehub lobby:Join to Create`. Use a permanent voice lobby and grant the bot View Channel, Connect, Move Members, Manage Channels and Manage Roles. Joining creates a temporary room inheriting lobby overwrites. Its creator runs `/voice` to adjust name, limit, bitrate, lock, visibility or member access while connected. Apply individual grants after locking. Changes affect future joins. Administrators bypass channel locks. Empty managed rooms are cleaned automatically. Omit lobby to disable new rooms.
+
+### Community
+
+- `/autorole` sets a human join role. Omit it to disable. `/rolepanel` posts a toggle button or a ✅ reaction. Choose cosmetic roles below the bot with zero server permissions and no positive channel overrides. Keep them cosmetic. Grant Manage Roles and Add Reactions as needed.
+- `/giveaway` posts a free-entry draw with one entry per member. At expiry a random remaining entrant is displayed on the original message. No payment or automated prize delivery.
+- `/sticky` posts a notice, refreshed on human messages at most once per 20 seconds. Omit text to remove it.
+- All setup commands in this section require Administrator. Use /help for the public menu.
