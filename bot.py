@@ -12,12 +12,27 @@ class Sentinel(discord.Client):
         await self.change_presence(status=discord.Status.online, activity=watching)
         print(f"Activity sent: Watching {watching.name}")
 
+    async def update_profile_once(self):
+        if self.user.name.casefold() != "owo" or self.user.discriminator != "8544":
+            print("PROFILE identity mismatch")
+            return
+        info=await self.application_info()
+        target="The two legends here to dominate"
+        if info.description.strip().split() == "Made with BotGhost: https://botghost.com/bot Make your own Discord bot for free.".split():
+            await info.edit(description=target)
+            info=await self.application_info()
+        print("PROFILE verified" if info.description==target else "PROFILE description mismatch")
+
     async def on_ready(self):
         print(f"READY bot_id={self.user.id} servers={len(self.guilds)} available={sum(not g.unavailable for g in self.guilds)}")
         if not housekeeping.is_running():
             housekeeping.start()
         if not self.report_connection.is_running():
             self.report_connection.start()
+            try:
+                await self.update_profile_once()
+            except discord.HTTPException as e:
+                print("PROFILE failed",e.status,e.code)
         await self.publish_activity()
 
     @tasks.loop(minutes=5)
